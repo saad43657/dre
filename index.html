@@ -1,1 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>WA Bulk Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --green: #25D366;
+    --green-dim: #1aaa52;
+    --green-glow: rgba(37,211,102,0.15);
+    --red: #e53935;
+    --red-dim: #b71c1c;
+    --bg: #0d0f0e;
+    --surface: #161a17;
+    --surface2: #1e2520;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8f0eb;
+    --muted: #7a8c80;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100%;
+    overflow-x: hidden;
+  }
 
+  /* ─── SCANLINE overlay ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+  }
+  .wa-icon {
+    width: 38px; height: 38px;
+    background: var(--green);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 16px var(--green-glow);
+  }
+  .wa-icon svg { width: 22px; height: 22px; }
+  header h1 { font-family: var(--mono); font-size: 17px; font-weight: 600; color: var(--text); }
+  header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .status-pill {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    background: var(--surface2);
+  }
+  .status-pill.active { color: var(--green); border-color: var(--green); background: var(--green-glow); }
+
+  /* ─── MAIN LAYOUT ─── */
+  main { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100vh - 70px); }
+
+  /* ─── LEFT PANEL ─── */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .config-row { display: flex; gap: 10px; align-items: center; }
+  .config-row label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  select, input[type=text] {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  select:focus, input[type=text]:focus { border-color: var(--green); }
+
+  textarea {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    padding: 14px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.15s;
+    min-height: 280px;
+  }
+  textarea:focus { border-color: var(--green); }
+  textarea::placeholder { color: var(--muted); }
+
+  .parse-info {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    gap: 16px;
+  }
+  .parse-info span { color: var(--green); font-weight: 600; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--green); color: #000; }
+  .btn-primary:hover { background: #2fe875; }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border2);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border2); background: var(--surface2); }
+
+  .action-row { display: flex; gap: 10px; }
+
+  /* ─── RIGHT PANEL ─── */
+  .right-panel { padding: 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* ─── CHECKER BOX ─── */
+  .checker-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: none;
+  }
+  .checker-box.visible { display: block; }
+
+  .checker-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .progress-outer {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-inner {
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px var(--green);
+  }
+  .prog-text {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .prog-text b { color: var(--green); }
+
+  .current-number-area {
+    padding: 24px 20px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .current-label {
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .current-num {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .current-link {
+    font-size: 11px;
+    color: var(--green);
+    font-family: var(--mono);
+    opacity: 0.7;
+  }
+
+  .verdict-row {
+    padding: 16px 20px;
+    display: flex;
+    gap: 10px;
+  }
+  .btn-yes {
+    flex: 1;
+    padding: 14px;
+    border-radius: 8px;
+    background: rgba(37,211,102,0.12);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-yes:hover { background: rgba(37,211,102,0.22); }
+  .btn-yes:active { transform: scale(0.97); }
+  .btn-no {
+    flex: 1;
+    padding: 14px;
+    border-radius: 8px;
+    background: rgba(229,57,53,0.1);
+    border: 1px solid var(--red);
+    color: var(--red);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-no:hover { background: rgba(229,57,53,0.2); }
+  .btn-no:active { transform: scale(0.97); }
+  .btn-skip {
+    padding: 14px 16px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .btn-skip:hover { border-color: var(--text); color: var(--text); }
+
+  .key-hint {
+    padding: 6px 20px 14px;
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+  }
+  .key-hint span { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .kbd {
+    display: inline-block;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10px;
+    margin-right: 4px;
+  }
+
+  /* ─── STATS ─── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .stat-card.green-card { border-color: rgba(37,211,102,0.3); background: rgba(37,211,102,0.05); }
+  .stat-card.red-card { border-color: rgba(229,57,53,0.3); background: rgba(229,57,53,0.05); }
+  .stat-num { font-family: var(--mono); font-size: 28px; font-weight: 600; }
+  .stat-num.g { color: var(--green); }
+  .stat-num.r { color: var(--red); }
+  .stat-num.m { color: var(--text); }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 0.5px; }
+
+  /* ─── RESULTS ─── */
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; }
+  .result-col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    max-height: 400px;
+    overflow: hidden;
+  }
+  .result-col-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .result-col-header.g { color: var(--green); }
+  .result-col-header.r { color: var(--red); }
+  .dot-g { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; box-shadow: 0 0 6px var(--green); }
+  .dot-r { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex-shrink: 0; }
+  .col-count { margin-left: auto; background: var(--surface2); border-radius: 12px; padding: 2px 8px; font-size: 11px; }
+
+  .result-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .result-list::-webkit-scrollbar { width: 4px; }
+  .result-list::-webkit-scrollbar-track { background: transparent; }
+  .result-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .num-item {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: var(--surface2);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .num-item-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ─── EXPORT AREA ─── */
+  .export-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-export {
+    padding: 9px 18px;
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    transition: all 0.12s;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .btn-export:hover { border-color: var(--green); color: var(--green); }
+  .btn-export.red:hover { border-color: var(--red); color: var(--red); }
+  .btn-export:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    color: var(--muted);
+    font-size: 13px;
+    gap: 8px;
+    font-family: var(--mono);
+    text-align: center;
+    padding: 1rem;
+  }
+  .empty-state .e-icon { font-size: 28px; opacity: 0.4; }
+
+  /* ─── DONE BANNER ─── */
+  .done-banner {
+    display: none;
+    background: rgba(37,211,102,0.08);
+    border: 1px solid rgba(37,211,102,0.3);
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--green);
+    text-align: center;
+  }
+  .done-banner.visible { display: block; }
+
+  /* ─── AUTO-OPEN toggle ─── */
+  .toggle-row { display: flex; align-items: center; gap: 10px; }
+  .toggle-row label { font-size: 12px; color: var(--muted); }
+  .toggle {
+    position: relative;
+    width: 36px; height: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .toggle input { display: none; }
+  .toggle-track {
+    width: 36px; height: 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    transition: background 0.2s;
+    display: block;
+  }
+  .toggle input:checked + .toggle-track { background: var(--green); border-color: var(--green); }
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    pointer-events: none;
+  }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); }
+
+  /* ─── responsive ─── */
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .results-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wa-icon">
+    <svg viewBox="0 0 24 24" fill="white"><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.978-1.401A9.953 9.953 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a7.952 7.952 0 01-4.048-1.105l-.29-.173-2.958.832.79-2.894-.19-.298A7.954 7.954 0 014 12c0-4.418 3.582-8 8-8s8 3.582 8 8-3.582 8-8 8zm4.406-5.845c-.241-.12-1.426-.703-1.648-.784-.22-.08-.38-.12-.54.12-.16.241-.621.784-.762.944-.14.16-.281.18-.522.06-.24-.12-1.015-.374-1.933-1.193-.714-.637-1.196-1.423-1.337-1.664-.14-.24-.015-.37.105-.49.108-.107.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.195-.468-.393-.404-.54-.412l-.46-.008c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2 0 1.18.86 2.32.98 2.48.12.16 1.69 2.58 4.097 3.618.573.247 1.02.395 1.368.506.575.182 1.098.156 1.512.095.461-.068 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
+  </div>
+  <div>
+    <h1>WA Bulk Checker</h1>
+    <p>Paste thousands of numbers — sort them into Has/No WhatsApp lists</p>
+  </div>
+  <div class="status-pill" id="statusPill">idle</div>
+</header>
+
+<main>
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-title">Input Numbers</div>
+
+    <div class="config-row">
+      <label>Default country code</label>
+      <select id="countryCode">
+        <option value="93">🇦🇫 +93 Afghanistan</option>
+        <option value="355">🇦🇱 +355 Albania</option>
+        <option value="213">🇩🇿 +213 Algeria</option>
+        <option value="376">🇦🇩 +376 Andorra</option>
+        <option value="244">🇦🇴 +244 Angola</option>
+        <option value="1268">🇦🇬 +1268 Antigua &amp; Barbuda</option>
+        <option value="54">🇦🇷 +54 Argentina</option>
+        <option value="374">🇦🇲 +374 Armenia</option>
+        <option value="61">🇦🇺 +61 Australia</option>
+        <option value="43">🇦🇹 +43 Austria</option>
+        <option value="994">🇦🇿 +994 Azerbaijan</option>
+        <option value="1242">🇧🇸 +1242 Bahamas</option>
+        <option value="973">🇧🇭 +973 Bahrain</option>
+        <option value="880">🇧🇩 +880 Bangladesh</option>
+        <option value="1246">🇧🇧 +1246 Barbados</option>
+        <option value="375">🇧🇾 +375 Belarus</option>
+        <option value="32">🇧🇪 +32 Belgium</option>
+        <option value="501">🇧🇿 +501 Belize</option>
+        <option value="229">🇧🇯 +229 Benin</option>
+        <option value="975">🇧🇹 +975 Bhutan</option>
+        <option value="591">🇧🇴 +591 Bolivia</option>
+        <option value="387">🇧🇦 +387 Bosnia &amp; Herzegovina</option>
+        <option value="267">🇧🇼 +267 Botswana</option>
+        <option value="55">🇧🇷 +55 Brazil</option>
+        <option value="673">🇧🇳 +673 Brunei</option>
+        <option value="359">🇧🇬 +359 Bulgaria</option>
+        <option value="226">🇧🇫 +226 Burkina Faso</option>
+        <option value="257">🇧🇮 +257 Burundi</option>
+        <option value="238">🇨🇻 +238 Cape Verde</option>
+        <option value="855">🇰🇭 +855 Cambodia</option>
+        <option value="237">🇨🇲 +237 Cameroon</option>
+        <option value="1">🇨🇦 +1 Canada</option>
+        <option value="236">🇨🇫 +236 Central African Republic</option>
+        <option value="235">🇹🇩 +235 Chad</option>
+        <option value="56">🇨🇱 +56 Chile</option>
+        <option value="86">🇨🇳 +86 China</option>
+        <option value="57">🇨🇴 +57 Colombia</option>
+        <option value="269">🇰🇲 +269 Comoros</option>
+        <option value="242">🇨🇬 +242 Congo (Republic)</option>
+        <option value="243">🇨🇩 +243 Congo (DR)</option>
+        <option value="506">🇨🇷 +506 Costa Rica</option>
+        <option value="385">🇭🇷 +385 Croatia</option>
+        <option value="53">🇨🇺 +53 Cuba</option>
+        <option value="357">🇨🇾 +357 Cyprus</option>
+        <option value="420">🇨🇿 +420 Czech Republic</option>
+        <option value="45">🇩🇰 +45 Denmark</option>
+        <option value="253">🇩🇯 +253 Djibouti</option>
+        <option value="1767">🇩🇲 +1767 Dominica</option>
+        <option value="1809">🇩🇴 +1809 Dominican Republic</option>
+        <option value="593">🇪🇨 +593 Ecuador</option>
+        <option value="20">🇪🇬 +20 Egypt</option>
+        <option value="503">🇸🇻 +503 El Salvador</option>
+        <option value="240">🇬🇶 +240 Equatorial Guinea</option>
+        <option value="291">🇪🇷 +291 Eritrea</option>
+        <option value="372">🇪🇪 +372 Estonia</option>
+        <option value="268">🇸🇿 +268 Eswatini</option>
+        <option value="251">🇪🇹 +251 Ethiopia</option>
+        <option value="679">🇫🇯 +679 Fiji</option>
+        <option value="358">🇫🇮 +358 Finland</option>
+        <option value="33">🇫🇷 +33 France</option>
+        <option value="241">🇬🇦 +241 Gabon</option>
+        <option value="220">🇬🇲 +220 Gambia</option>
+        <option value="995">🇬🇪 +995 Georgia</option>
+        <option value="49">🇩🇪 +49 Germany</option>
+        <option value="233">🇬🇭 +233 Ghana</option>
+        <option value="30">🇬🇷 +30 Greece</option>
+        <option value="1473">🇬🇩 +1473 Grenada</option>
+        <option value="502">🇬🇹 +502 Guatemala</option>
+        <option value="224">🇬🇳 +224 Guinea</option>
+        <option value="245">🇬🇼 +245 Guinea-Bissau</option>
+        <option value="592">🇬🇾 +592 Guyana</option>
+        <option value="509">🇭🇹 +509 Haiti</option>
+        <option value="504">🇭🇳 +504 Honduras</option>
+        <option value="36">🇭🇺 +36 Hungary</option>
+        <option value="354">🇮🇸 +354 Iceland</option>
+        <option value="91">🇮🇳 +91 India</option>
+        <option value="62">🇮🇩 +62 Indonesia</option>
+        <option value="98">🇮🇷 +98 Iran</option>
+        <option value="964">🇮🇶 +964 Iraq</option>
+        <option value="353">🇮🇪 +353 Ireland</option>
+        <option value="972">🇮🇱 +972 Israel</option>
+        <option value="39">🇮🇹 +39 Italy</option>
+        <option value="1876">🇯🇲 +1876 Jamaica</option>
+        <option value="81">🇯🇵 +81 Japan</option>
+        <option value="962">🇯🇴 +962 Jordan</option>
+        <option value="7">🇰🇿 +7 Kazakhstan</option>
+        <option value="254">🇰🇪 +254 Kenya</option>
+        <option value="686">🇰🇮 +686 Kiribati</option>
+        <option value="383">🇽🇰 +383 Kosovo</option>
+        <option value="965">🇰🇼 +965 Kuwait</option>
+        <option value="996">🇰🇬 +996 Kyrgyzstan</option>
+        <option value="856">🇱🇦 +856 Laos</option>
+        <option value="371">🇱🇻 +371 Latvia</option>
+        <option value="961">🇱🇧 +961 Lebanon</option>
+        <option value="266">🇱🇸 +266 Lesotho</option>
+        <option value="231">🇱🇷 +231 Liberia</option>
+        <option value="218">🇱🇾 +218 Libya</option>
+        <option value="423">🇱🇮 +423 Liechtenstein</option>
+        <option value="370">🇱🇹 +370 Lithuania</option>
+        <option value="352">🇱🇺 +352 Luxembourg</option>
+        <option value="261">🇲🇬 +261 Madagascar</option>
+        <option value="265">🇲🇼 +265 Malawi</option>
+        <option value="60">🇲🇾 +60 Malaysia</option>
+        <option value="960">🇲🇻 +960 Maldives</option>
+        <option value="223">🇲🇱 +223 Mali</option>
+        <option value="356">🇲🇹 +356 Malta</option>
+        <option value="692">🇲🇭 +692 Marshall Islands</option>
+        <option value="222">🇲🇷 +222 Mauritania</option>
+        <option value="230">🇲🇺 +230 Mauritius</option>
+        <option value="52">🇲🇽 +52 Mexico</option>
+        <option value="691">🇫🇲 +691 Micronesia</option>
+        <option value="373">🇲🇩 +373 Moldova</option>
+        <option value="377">🇲🇨 +377 Monaco</option>
+        <option value="976">🇲🇳 +976 Mongolia</option>
+        <option value="382">🇲🇪 +382 Montenegro</option>
+        <option value="212">🇲🇦 +212 Morocco</option>
+        <option value="258">🇲🇿 +258 Mozambique</option>
+        <option value="95">🇲🇲 +95 Myanmar</option>
+        <option value="264">🇳🇦 +264 Namibia</option>
+        <option value="674">🇳🇷 +674 Nauru</option>
+        <option value="977">🇳🇵 +977 Nepal</option>
+        <option value="31">🇳🇱 +31 Netherlands</option>
+        <option value="64">🇳🇿 +64 New Zealand</option>
+        <option value="505">🇳🇮 +505 Nicaragua</option>
+        <option value="227">🇳🇪 +227 Niger</option>
+        <option value="234">🇳🇬 +234 Nigeria</option>
+        <option value="389">🇲🇰 +389 North Macedonia</option>
+        <option value="47">🇳🇴 +47 Norway</option>
+        <option value="968">🇴🇲 +968 Oman</option>
+        <option value="92" selected>🇵🇰 +92 Pakistan</option>
+        <option value="680">🇵🇼 +680 Palau</option>
+        <option value="970">🇵🇸 +970 Palestine</option>
+        <option value="507">🇵🇦 +507 Panama</option>
+        <option value="675">🇵🇬 +675 Papua New Guinea</option>
+        <option value="595">🇵🇾 +595 Paraguay</option>
+        <option value="51">🇵🇪 +51 Peru</option>
+        <option value="63">🇵🇭 +63 Philippines</option>
+        <option value="48">🇵🇱 +48 Poland</option>
+        <option value="351">🇵🇹 +351 Portugal</option>
+        <option value="974">🇶🇦 +974 Qatar</option>
+        <option value="40">🇷🇴 +40 Romania</option>
+        <option value="7">🇷🇺 +7 Russia</option>
+        <option value="250">🇷🇼 +250 Rwanda</option>
+        <option value="1869">🇰🇳 +1869 Saint Kitts &amp; Nevis</option>
+        <option value="1758">🇱🇨 +1758 Saint Lucia</option>
+        <option value="1784">🇻🇨 +1784 Saint Vincent &amp; Grenadines</option>
+        <option value="685">🇼🇸 +685 Samoa</option>
+        <option value="378">🇸🇲 +378 San Marino</option>
+        <option value="239">🇸🇹 +239 São Tomé &amp; Príncipe</option>
+        <option value="966">🇸🇦 +966 Saudi Arabia</option>
+        <option value="221">🇸🇳 +221 Senegal</option>
+        <option value="381">🇷🇸 +381 Serbia</option>
+        <option value="248">🇸🇨 +248 Seychelles</option>
+        <option value="232">🇸🇱 +232 Sierra Leone</option>
+        <option value="65">🇸🇬 +65 Singapore</option>
+        <option value="421">🇸🇰 +421 Slovakia</option>
+        <option value="386">🇸🇮 +386 Slovenia</option>
+        <option value="677">🇸🇧 +677 Solomon Islands</option>
+        <option value="252">🇸🇴 +252 Somalia</option>
+        <option value="27">🇿🇦 +27 South Africa</option>
+        <option value="211">🇸🇸 +211 South Sudan</option>
+        <option value="34">🇪🇸 +34 Spain</option>
+        <option value="94">🇱🇰 +94 Sri Lanka</option>
+        <option value="249">🇸🇩 +249 Sudan</option>
+        <option value="597">🇸🇷 +597 Suriname</option>
+        <option value="46">🇸🇪 +46 Sweden</option>
+        <option value="41">🇨🇭 +41 Switzerland</option>
+        <option value="963">🇸🇾 +963 Syria</option>
+        <option value="886">🇹🇼 +886 Taiwan</option>
+        <option value="992">🇹🇯 +992 Tajikistan</option>
+        <option value="255">🇹🇿 +255 Tanzania</option>
+        <option value="66">🇹🇭 +66 Thailand</option>
+        <option value="670">🇹🇱 +670 Timor-Leste</option>
+        <option value="228">🇹🇬 +228 Togo</option>
+        <option value="676">🇹🇴 +676 Tonga</option>
+        <option value="1868">🇹🇹 +1868 Trinidad &amp; Tobago</option>
+        <option value="216">🇹🇳 +216 Tunisia</option>
+        <option value="90">🇹🇷 +90 Turkey</option>
+        <option value="993">🇹🇲 +993 Turkmenistan</option>
+        <option value="688">🇹🇻 +688 Tuvalu</option>
+        <option value="256">🇺🇬 +256 Uganda</option>
+        <option value="380">🇺🇦 +380 Ukraine</option>
+        <option value="971">🇦🇪 +971 UAE</option>
+        <option value="44">🇬🇧 +44 United Kingdom</option>
+        <option value="1">🇺🇸 +1 United States</option>
+        <option value="598">🇺🇾 +598 Uruguay</option>
+        <option value="998">🇺🇿 +998 Uzbekistan</option>
+        <option value="678">🇻🇺 +678 Vanuatu</option>
+        <option value="379">🇻🇦 +379 Vatican City</option>
+        <option value="58">🇻🇪 +58 Venezuela</option>
+        <option value="84">🇻🇳 +84 Vietnam</option>
+        <option value="967">🇾🇪 +967 Yemen</option>
+        <option value="260">🇿🇲 +260 Zambia</option>
+        <option value="263">🇿🇼 +263 Zimbabwe</option>
+      </select>
+    </div>
+
+    <div class="toggle-row">
+      <label class="toggle">
+        <input type="checkbox" id="autoOpen" checked/>
+        <span class="toggle-track"></span>
+        <span class="toggle-thumb"></span>
+      </label>
+      <label for="autoOpen">Auto-open WhatsApp link for each number</label>
+    </div>
+
+    <textarea id="numInput" placeholder="Paste phone numbers here — any format works:
+
+03001234567
+0300 123 4567
++923001234567
+923001234567
+300-123-4567
+03001234567, 03011234568
+...one per line, or comma/space separated"></textarea>
+
+    <div class="parse-info" id="parseInfo">
+      <div>Parsed: <span id="parsedCount">0</span> numbers</div>
+      <div>Duplicates removed: <span id="dupCount">0</span></div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" id="startBtn" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Start Checking
+      </button>
+      <button class="btn btn-ghost" id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-title">Results</div>
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card green-card">
+        <div class="stat-num g" id="hasCount">0</div>
+        <div class="stat-label">Has WhatsApp</div>
+      </div>
+      <div class="stat-card red-card">
+        <div class="stat-num r" id="noCount">0</div>
+        <div class="stat-label">No WhatsApp</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num m" id="remCount">0</div>
+        <div class="stat-label">Remaining</div>
+      </div>
+    </div>
+
+    <!-- CHECKER BOX -->
+    <div class="checker-box" id="checkerBox">
+      <div class="checker-header">
+        <div class="progress-outer">
+          <div class="progress-inner" id="progressBar" style="width:0%"></div>
+        </div>
+        <div class="prog-text" id="progText"><b>0</b>/0</div>
+        <button class="btn-skip" id="pauseBtn" style="margin-left:8px;">Pause</button>
+      </div>
+      <div class="current-number-area">
+        <div class="current-label">checking now</div>
+        <div class="current-num" id="currentNum">—</div>
+        <div class="current-link" id="currentLink">wa.me/—</div>
+      </div>
+      <div class="verdict-row">
+        <button class="btn-yes" id="yesBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+          Has WhatsApp
+        </button>
+        <button class="btn-no" id="noBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
+          No WhatsApp
+        </button>
+        <button class="btn-skip" id="skipBtn">Skip</button>
+      </div>
+      <div class="key-hint">
+        <span><span class="kbd">Y</span>Has WA</span>
+        <span><span class="kbd">N</span>No WA</span>
+        <span><span class="kbd">S</span>Skip</span>
+        <span><span class="kbd">Space</span>Open Link</span>
+      </div>
+    </div>
+
+    <!-- DONE BANNER -->
+    <div class="done-banner" id="doneBanner">
+      ✓ All numbers checked! Export your results below.
+    </div>
+
+    <!-- RESULTS LISTS -->
+    <div class="results-grid">
+      <div class="result-col">
+        <div class="result-col-header g">
+          <div class="dot-g"></div>
+          Has WhatsApp
+          <span class="col-count" id="hasCountBadge">0</span>
+        </div>
+        <div class="result-list" id="hasList">
+          <div class="empty-state">
+            <div class="e-icon">📱</div>
+            Numbers with WA will appear here
+          </div>
+        </div>
+      </div>
+      <div class="result-col">
+        <div class="result-col-header r">
+          <div class="dot-r"></div>
+          No WhatsApp
+          <span class="col-count" id="noCountBadge">0</span>
+        </div>
+        <div class="result-list" id="noList">
+          <div class="empty-state">
+            <div class="e-icon">🚫</div>
+            Numbers without WA will appear here
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="export-row">
+      <button class="btn-export" id="exportHasTxt" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z"/></svg>
+        Export Has WA (.txt)
+      </button>
+      <button class="btn-export" id="exportHasCsv" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z"/></svg>
+        Export Has WA (.csv)
+      </button>
+      <button class="btn-export red" id="exportNoTxt" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z"/></svg>
+        Export No WA (.txt)
+      </button>
+      <button class="btn-export red" id="exportNoCsv" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z"/></svg>
+        Export No WA (.csv)
+      </button>
+      <button class="btn-export" id="exportAll" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z"/></svg>
+        Export All (.csv)
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+const numInput    = document.getElementById('numInput');
+const parsedCount = document.getElementById('parsedCount');
+const dupCount    = document.getElementById('dupCount');
+const startBtn    = document.getElementById('startBtn');
+const resetBtn    = document.getElementById('resetBtn');
+const checkerBox  = document.getElementById('checkerBox');
+const progressBar = document.getElementById('progressBar');
+const progText    = document.getElementById('progText');
+const currentNum  = document.getElementById('currentNum');
+const currentLink = document.getElementById('currentLink');
+const yesBtn      = document.getElementById('yesBtn');
+const noBtn       = document.getElementById('noBtn');
+const skipBtn     = document.getElementById('skipBtn');
+const pauseBtn    = document.getElementById('pauseBtn');
+const hasCount    = document.getElementById('hasCount');
+const noCount     = document.getElementById('noCount');
+const remCount    = document.getElementById('remCount');
+const hasList     = document.getElementById('hasList');
+const noList      = document.getElementById('noList');
+const hasCountBadge = document.getElementById('hasCountBadge');
+const noCountBadge  = document.getElementById('noCountBadge');
+const statusPill  = document.getElementById('statusPill');
+const doneBanner  = document.getElementById('doneBanner');
+const autoOpenToggle = document.getElementById('autoOpen');
+const countryCode = document.getElementById('countryCode');
+
+// Export buttons
+const exportHasTxt = document.getElementById('exportHasTxt');
+const exportHasCsv = document.getElementById('exportHasCsv');
+const exportNoTxt  = document.getElementById('exportNoTxt');
+const exportNoCsv  = document.getElementById('exportNoCsv');
+const exportAll    = document.getElementById('exportAll');
+
+let queue    = [];
+let hasNums  = [];
+let noNums   = [];
+let skipped  = [];
+let idx      = 0;
+let paused   = false;
+let running  = false;
+
+// ─── Parse numbers from text ───
+function parseNumbers(raw) {
+  const code = countryCode.value;
+  // split by newlines, commas, semicolons, tabs
+  const tokens = raw.split(/[\n,;\t]+/).map(t => t.trim()).filter(Boolean);
+  const seen = new Set();
+  const out  = [];
+  let dups   = 0;
+
+  tokens.forEach(tok => {
+    // flatten spaces/dashes/dots within token (could be "0300 123 4567")
+    const parts = tok.split(/\s+/);
+    parts.forEach(part => {
+      let num = part.replace(/[\s\-\(\)\.]/g, '').replace(/^00/, '');
+      if(!num) return;
+      // If starts with '+' strip it
+      if(num.startsWith('+')) num = num.slice(1);
+      // If starts with country code already, keep; else prepend
+      if(num.startsWith('0')) {
+        // local format: strip leading 0, prepend country code
+        num = code + num.slice(1);
+      } else if(!num.startsWith(code)) {
+        // no country code detected
+        num = code + num;
+      }
+      // must be digits only, 7-15 digits
+      if(!/^\d{7,15}$/.test(num)) return;
+      if(seen.has(num)) { dups++; return; }
+      seen.add(num);
+      out.push(num);
+    });
+  });
+
+  return { numbers: out, dups };
+}
+
+// ─── Live parse ───
+numInput.addEventListener('input', () => {
+  const { numbers, dups } = parseNumbers(numInput.value);
+  parsedCount.textContent = numbers.length;
+  dupCount.textContent    = dups;
+  startBtn.disabled       = numbers.length === 0 || running;
+});
+
+// ─── Start ───
+startBtn.addEventListener('click', () => {
+  const { numbers, dups } = parseNumbers(numInput.value);
+  if(!numbers.length) return;
+  queue   = numbers.slice();
+  hasNums = [];
+  noNums  = [];
+  skipped = [];
+  idx     = 0;
+  paused  = false;
+  running = true;
+  hasList.innerHTML = '';
+  noList.innerHTML  = '';
+  updateStats();
+  checkerBox.classList.add('visible');
+  doneBanner.classList.remove('visible');
+  statusPill.textContent = 'running';
+  statusPill.className   = 'status-pill active';
+  startBtn.disabled      = true;
+  numInput.disabled      = true;
+  pauseBtn.textContent   = 'Pause';
+  showCurrent();
+});
+
+// ─── Show current number ───
+function showCurrent() {
+  if(idx >= queue.length) {
+    finish();
+    return;
+  }
+  const num = queue[idx];
+  const url = `https://wa.me/${num}`;
+  currentNum.textContent  = `+${num}`;
+  currentLink.textContent = `wa.me/${num}`;
+  updateProgress();
+  if(autoOpenToggle.checked) {
+    window.open(url, '_blank');
+  }
+}
+
+function updateProgress() {
+  const total = queue.length;
+  const done  = hasNums.length + noNums.length + skipped.length;
+  const pct   = total ? Math.round((done / total) * 100) : 0;
+  progressBar.style.width = pct + '%';
+  progText.innerHTML = `<b>${done}</b>/${total}`;
+  updateStats();
+}
+
+function updateStats() {
+  hasCount.textContent = hasNums.length;
+  noCount.textContent  = noNums.length;
+  remCount.textContent = Math.max(0, queue.length - hasNums.length - noNums.length - skipped.length);
+  hasCountBadge.textContent = hasNums.length;
+  noCountBadge.textContent  = noNums.length;
+
+  const anyResult = hasNums.length + noNums.length > 0;
+  exportHasTxt.disabled = hasNums.length === 0;
+  exportHasCsv.disabled = hasNums.length === 0;
+  exportNoTxt.disabled  = noNums.length  === 0;
+  exportNoCsv.disabled  = noNums.length  === 0;
+  exportAll.disabled    = !anyResult;
+}
+
+// ─── Verdict handlers ───
+function markYes() {
+  if(paused || idx >= queue.length) return;
+  const num = queue[idx];
+  hasNums.push(num);
+  addToList(hasList, num, 'green');
+  idx++;
+  showCurrent();
+}
+function markNo() {
+  if(paused || idx >= queue.length) return;
+  const num = queue[idx];
+  noNums.push(num);
+  addToList(noList, num, 'red');
+  idx++;
+  showCurrent();
+}
+function markSkip() {
+  if(paused || idx >= queue.length) return;
+  const num = queue[idx];
+  skipped.push(num);
+  idx++;
+  showCurrent();
+}
+
+yesBtn.addEventListener('click', markYes);
+noBtn.addEventListener('click', markNo);
+skipBtn.addEventListener('click', markSkip);
+
+// ─── Pause/Resume ───
+pauseBtn.addEventListener('click', () => {
+  paused = !paused;
+  pauseBtn.textContent   = paused ? 'Resume' : 'Pause';
+  statusPill.textContent = paused ? 'paused' : 'running';
+  statusPill.className   = paused ? 'status-pill' : 'status-pill active';
+});
+
+// ─── Open link manually ───
+function openCurrentLink() {
+  if(idx >= queue.length) return;
+  window.open(`https://wa.me/${queue[idx]}`, '_blank');
+}
+
+// ─── Keyboard shortcuts ───
+document.addEventListener('keydown', e => {
+  if(!running || paused) return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if(e.key === 'y' || e.key === 'Y') { e.preventDefault(); markYes(); }
+  if(e.key === 'n' || e.key === 'N') { e.preventDefault(); markNo(); }
+  if(e.key === 's' || e.key === 'S') { e.preventDefault(); markSkip(); }
+  if(e.key === ' ') { e.preventDefault(); openCurrentLink(); }
+});
+
+// ─── Add to result list ───
+function addToList(listEl, num, color) {
+  // Remove empty state
+  const emp = listEl.querySelector('.empty-state');
+  if(emp) emp.remove();
+
+  const item = document.createElement('div');
+  item.className = 'num-item';
+  const dotColor = color === 'green' ? 'var(--green)' : 'var(--red)';
+  item.innerHTML = `<span class="num-item-dot" style="background:${dotColor}"></span>+${num}`;
+  listEl.appendChild(item);
+  listEl.scrollTop = listEl.scrollHeight;
+}
+
+// ─── Finish ───
+function finish() {
+  running = false;
+  paused  = false;
+  checkerBox.classList.remove('visible');
+  doneBanner.classList.add('visible');
+  statusPill.textContent = 'done';
+  statusPill.className   = 'status-pill';
+  numInput.disabled      = false;
+  startBtn.disabled      = true;
+  updateStats();
+}
+
+// ─── Reset ───
+resetBtn.addEventListener('click', () => {
+  running = false;
+  paused  = false;
+  idx     = 0;
+  queue   = []; hasNums = []; noNums = []; skipped = [];
+  numInput.value    = '';
+  numInput.disabled = false;
+  parsedCount.textContent = '0';
+  dupCount.textContent    = '0';
+  startBtn.disabled       = true;
+  checkerBox.classList.remove('visible');
+  doneBanner.classList.remove('visible');
+  statusPill.textContent  = 'idle';
+  statusPill.className    = 'status-pill';
+  hasList.innerHTML = '<div class="empty-state"><div class="e-icon">📱</div>Numbers with WA will appear here</div>';
+  noList.innerHTML  = '<div class="empty-state"><div class="e-icon">🚫</div>Numbers without WA will appear here</div>';
+  updateStats();
+});
+
+// ─── Export helpers ───
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], {type: mime});
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+exportHasTxt.addEventListener('click', () => {
+  downloadFile(hasNums.map(n => '+'+n).join('\n'), 'has_whatsapp.txt', 'text/plain');
+});
+exportHasCsv.addEventListener('click', () => {
+  const rows = ['number,whatsapp', ...hasNums.map(n => `+${n},yes`)].join('\n');
+  downloadFile(rows, 'has_whatsapp.csv', 'text/csv');
+});
+exportNoTxt.addEventListener('click', () => {
+  downloadFile(noNums.map(n => '+'+n).join('\n'), 'no_whatsapp.txt', 'text/plain');
+});
+exportNoCsv.addEventListener('click', () => {
+  const rows = ['number,whatsapp', ...noNums.map(n => `+${n},no`)].join('\n');
+  downloadFile(rows, 'no_whatsapp.csv', 'text/csv');
+});
+exportAll.addEventListener('click', () => {
+  const rows = ['number,whatsapp',
+    ...hasNums.map(n => `+${n},yes`),
+    ...noNums.map(n  => `+${n},no`),
+    ...skipped.map(n => `+${n},skipped`)
+  ].join('\n');
+  downloadFile(rows, 'whatsapp_results.csv', 'text/csv');
+});
+</script>
+</body>
+</html>
