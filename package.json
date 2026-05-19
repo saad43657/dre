@@ -1,0 +1,33 @@
+{
+  "name": "animated-video-maker-engine",
+  "version": "1.0.0",
+  "description": "A professional animated video maker engine capable of producing up to 5-minute videos with timeline, character animation, lip-sync, and rendering capabilities",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "serve": "vite preview --port 3000"
+  },
+  "keywords": [
+    "animation",
+    "video",
+    "timeline",
+    "canvas",
+    "webgl",
+    "character-animation",
+    "lip-sync",
+    "video-editor"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "pixi.js": "^8.0.0",
+    "gsap": "^3.12.5",
+    "howler": "^2.2.4",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
